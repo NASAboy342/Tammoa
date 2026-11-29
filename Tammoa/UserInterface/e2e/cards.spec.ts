@@ -245,7 +245,10 @@ test.describe('connections', () => {
     expect((await request.post('/api/connections/nope/test')).status()).toBe(404)
     expect((await request.delete('/api/connections/nope')).status()).toBe(404)
     const providers = await (await request.get('/api/connections/providers')).json()
-    expect(providers).toEqual([expect.objectContaining({ provider: 'ollama', defaultBaseUrl: 'http://localhost:11434', keyRequired: false })])
+    expect(providers).toEqual([
+      expect.objectContaining({ provider: 'ollama', defaultBaseUrl: 'http://localhost:11434', keyRequired: false }),
+      expect.objectContaining({ provider: 'gemini', defaultBaseUrl: 'https://generativelanguage.googleapis.com', keyRequired: true }),
+    ])
 
     const fake = await startFakeOllama({ key: 'k1' })
     try {

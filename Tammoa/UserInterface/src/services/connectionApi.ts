@@ -1,6 +1,6 @@
 import { requestJson } from './httpClient'
 
-export type ConnectionProvider = 'ollama'
+export type ConnectionProvider = 'ollama' | 'gemini'
 
 /** What the backend sends: never the API key, only whether one is saved. */
 export interface ConnectionInfo {

@@ -25,6 +25,7 @@ A desktop app for building AI-agent automations from modular **cards** (inspired
 | Script | run **Shell, JavaScript (needs Node) or Python (needs python3)**; read the input from `$TAMMOA_INPUT` (JSON); print JSON to use it in the next card as `{{input.json.x}}` |
 | HTTP Request | call a web API |
 | Read file, Write file | read or write a text file. Read file passes on what it received as `{{input.input}}`. A missing file is read as empty text (`exists` is false); switch on *Create the file* to create it and its folders |
+| Gemini | ask a Google Gemini model through **Google AI Studio** (needs a connection with an API key; streamed live, reasoning on/off, JSON answer; no tools yet) |
 | Ollama | ask a local or remote Ollama model (create a connection first). *Context size* (optional) sets how much the model can read at once: Ollama's default is small (about 2048-4096 tokens) and quietly forgets the start of a long prompt, so set it (for example 16384) for long tasks and tools |
 
 ## Chat with your own agent (Chat trigger)
@@ -53,6 +54,13 @@ Select an Ollama card and press Run: its **Thinking** (if the model thinks) and 
 3. **In a Script card** the code reads the input directly: **JavaScript** `input` and `runInput` (for example `input.json.name`), **Python** `input_data` and `run_input` (for example `input_data["json"]["name"]`), **Shell** `{{input.stdout | sh}}` or `$TAMMOA_INPUT`. Print **JSON** (`console.log(JSON.stringify({ ok: true }))`) to hand data on: the next card reads `{{input.json.ok}}`. Plain printed text is `{{input.stdout}}`.
 4. **Not run yet?** The Input tab shows the fields the connected card usually provides. The **Output** tab shows what a card produced, and what the next card can use.
 5. **Every card has a Guide tab:** what it does, how its input arrives, its output fields and ready examples. **Use this example** fills in the card's settings. Under every script editor a hint line and a starter (**Insert starter**) show how to read the input in the language you picked.
+
+## Google AI Studio (Gemini)
+1. Create an API key at **aistudio.google.com/apikey**.
+2. **Connections > New connection**, provider **Google AI Studio (Gemini)** (the address is filled in), paste the key, **Test**: it lists the models your key can use.
+3. In a **Gemini** card pick that connection and a model, write the prompt (same `{{input...}}` templates as the Ollama card). Chat flows work the same: `{{input.historyText}}` and `{{input.message}}` in the prompt, a Chat reply card at the end.
+- The key is stored in plain text on this computer (like Ollama keys), sent only to Google in the `x-goog-api-key` header, never put in exports or backups. **What you ask is sent to Google**, unlike Ollama on your own machine. Free keys have rate limits (the card then shows a clear "quota" error).
+- Not built: tool use for Gemini (the Ollama card has it); other providers (OpenAI, Anthropic).
 
 ## Connections (AI models)
 Open **Connections**, add your Ollama address (default `http://localhost:11434`; an API key is optional and only needed behind a proxy), press **Test** to see its models, then pick the connection and a model in an Ollama card. The key is stored in plain text on this computer in a folder only you can open (`~/Library/Application Support/Tammoa`), never shown again and never put in exported flows.

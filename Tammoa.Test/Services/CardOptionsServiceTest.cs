@@ -30,6 +30,17 @@ public class CardOptionsServiceTest
         Assert.That(options.Select(o => o.Label), Is.EqualTo(new[] { "a:1", "b:2" }));
     }
 
+    [Test]
+    public async Task GeminiModels_ListsTheModelsOfTheGoogleConnection_AndNeedsAConnection()
+    {
+        var gemini = Substitute.For<IGeminiClient>();
+        var sut = new CardOptionsService(_connections, _ollama, gemini);
+        _connections.GetForUse("c1").Returns(C);
+        gemini.ListModelsAsync(C, default).Returns(new[] { "gemini-2.5-flash" });
+        Assert.That((await sut.GetAsync("gemini.models", new Dictionary<string, string> { ["connectionId"] = "c1" }, default)).Select(o => o.Value), Is.EqualTo(new[] { "gemini-2.5-flash" }));
+        Assert.ThrowsAsync<ArgumentException>(() => sut.GetAsync("gemini.models", new Dictionary<string, string>(), default));
+    }
+
     [TestCase(null)]
     [TestCase("")]
     [TestCase("  ")]

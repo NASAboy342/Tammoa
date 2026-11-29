@@ -14,10 +14,12 @@ public class ConnectionService : IConnectionService
     private readonly IConnectionRepository _connections;
     private readonly IFlowRepository _flows;
     private readonly IOllamaClient _ollama;
+    private readonly IGeminiClient? _gemini;
     private readonly TimeProvider _time;
 
-    public ConnectionService(IConnectionRepository connections, IFlowRepository flows, IOllamaClient ollama, TimeProvider time)
+    public ConnectionService(IConnectionRepository connections, IFlowRepository flows, IOllamaClient ollama, TimeProvider time, IGeminiClient? gemini = null)
     {
+        _gemini = gemini;
         _connections = connections;
         _flows = flows;
         _ollama = ollama;
@@ -28,6 +30,8 @@ public class ConnectionService : IConnectionService
     [
         new ProviderInfo(ConnectionProvider.Ollama, "Ollama", "http://localhost:11434", false,
             "Optional. Leave empty for a normal Ollama server; set it only if the server sits behind a proxy that expects a Bearer token."),
+        new ProviderInfo(ConnectionProvider.Gemini, "Google AI Studio (Gemini)", "https://generativelanguage.googleapis.com", true,
+            "Required. Create a key at aistudio.google.com/apikey. What you ask is sent to Google."),
     ];
 
     public IReadOnlyList<ConnectionInfo> List() => _connections.List().Select(ToInfo).ToList();
@@ -40,6 +44,7 @@ public class ConnectionService : IConnectionService
     {
         var now = _time.GetUtcNow();
         var key = r.ApiKey?.Trim();
+        if (r.Provider == ConnectionProvider.Gemini && string.IsNullOrEmpty(key)) throw new ArgumentException("A Google AI Studio connection needs an API key.");
         var connection = new Connection(
             Guid.NewGuid().ToString("N"),
             ValidName(r.Name),
@@ -67,6 +72,7 @@ public class ConnectionService : IConnectionService
         if (r.ClearApiKey) key = null;
         else if (!string.IsNullOrWhiteSpace(r.ApiKey)) key = ValidKey(r.ApiKey.Trim());
 
+        if ((r.Provider ?? existing.Provider) == ConnectionProvider.Gemini && string.IsNullOrEmpty(key)) throw new ArgumentException("A Google AI Studio connection needs an API key.");
         var updated = existing with
         {
             Name = ValidName(r.Name),
@@ -93,6 +99,11 @@ public class ConnectionService : IConnectionService
         var c = GetForUse(id);
         try
         {
+            if (c.Provider == ConnectionProvider.Gemini)
+            {
+                var found = await (_gemini ?? throw new InvalidOperationException("Gemini is not available.")).ListModelsAsync(c, ct);
+                return new ConnectionTestResult(true, null, found, null);
+            }
             var version = await _ollama.GetVersionAsync(c, ct);
             var models = await _ollama.ListModelsAsync(c, ct);
             return new ConnectionTestResult(true, version, models, null);

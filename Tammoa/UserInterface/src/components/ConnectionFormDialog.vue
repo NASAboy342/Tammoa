@@ -17,7 +17,10 @@ const baseUrl = ref(props.existing?.baseUrl ?? info.value?.defaultBaseUrl ?? '')
 const apiKey = ref('')
 const clearKey = ref(false)
 const editing = computed(() => !!props.existing)
-const valid = computed(() => name.value.trim().length > 0 && /^https?:\/\/\S+$/.test(baseUrl.value.trim()))
+const keyRequired = computed(() => info.value?.keyRequired === true)
+// a provider that needs a key (Google AI Studio) cannot be saved without one: a new connection must have it, an old one must keep or replace it
+const keyMissing = computed(() => keyRequired.value && apiKey.value.trim() === '' && (!props.existing?.hasKey || clearKey.value || props.existing.provider !== provider.value))
+const valid = computed(() => name.value.trim().length > 0 && /^https?:\/\/\S+$/.test(baseUrl.value.trim()) && !keyMissing.value)
 
 // a new connection follows the provider's default address until the user types their own
 let touchedUrl = !!props.existing
@@ -48,11 +51,11 @@ function submit() {
         <IconSelect v-model="provider" label="Provider" icon="bot" :options="providers.map((p) => ({ value: p.provider, label: p.name }))" testid="conn-provider" />
         <IconField :model-value="baseUrl" label="Address (URL)" icon="globe" placeholder="http://localhost:11434" testid="conn-url" @update:model-value="touchedUrl = true; baseUrl = $event" />
         <div>
-          <IconField v-model="apiKey" type="password" label="API key (optional)" icon="key" :placeholder="existing?.hasKey ? 'A key is saved. Leave empty to keep it.' : 'No key'" :disabled="clearKey" testid="conn-key" />
+          <IconField v-model="apiKey" type="password" :label="keyRequired ? 'API key' : 'API key (optional)'" icon="key" :placeholder="existing?.hasKey ? 'A key is saved. Leave empty to keep it.' : 'No key'" :disabled="clearKey" testid="conn-key" />
           <p v-if="info?.keyHelp" class="mt-1 text-[11px] text-muted">{{ info.keyHelp }}</p>
           <p class="mt-1 flex items-start gap-1.5 text-[11px] text-muted"><AppIcon name="info" :size="12" class="mt-0.5 shrink-0" /> The key is stored in plain text on this computer (in a folder only you can open) and is never shown again or put in exported flows.</p>
           <button
-            v-if="existing?.hasKey"
+            v-if="existing?.hasKey && !keyRequired"
             type="button"
             role="switch"
             :aria-checked="clearKey"

@@ -88,6 +88,7 @@ e2e/                            Playwright: app.spec.ts, flows.spec.ts, icons.sp
 ## Feature log
 | Date | Feature | Notes |
 |---|---|---|
+| 2026-11-30 | Google AI Studio connection | `ConnectionProvider` gains `gemini`; the connection dialog marks the key required for such providers (Save disabled without it, no "Remove the saved key"); help text mentions Google; a test result without a version reads "Connected: Google AI Studio (Gemini) · N models". The Gemini card needs no UI code (drawn from its description). Tests: e2e `gemini.spec` (5, with `fake-gemini.ts`). |
 | 2026-11-29 | Right-click menus, Enter activation | Shared `context-menu` component wired to rows, cards, groups, connections, canvas, runs and chat; focusable cards; global Enter activation and native-menu policy. Fully wired. Tests: unit `contextMenu.spec` (11); e2e `keyboard-and-menu.spec` (10: focus audit on every route, Enter, menus, policy). |
 | 2026-11-29 | Chat page, schedule info | `ChatView` + `chatStore`, Chat links, schedule line in list and editor, `visibleWhen` params, 3 icons. Fully wired. Tests: unit `chat.spec`; e2e `chat-and-schedule.spec` (10), icon audit and WebKit check of the chat room. |
 | 2026-11-20 | Scaffold | Backend version pill + theme toggle in the header |

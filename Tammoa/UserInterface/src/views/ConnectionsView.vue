@@ -81,11 +81,12 @@ const iconBtn = 'inline-flex h-7 w-7 shrink-0 items-center justify-center rounde
     <div v-else-if="!store.connections.length && !store.error" class="rounded-card border border-dashed border-line-strong p-10 text-center" data-testid="connections-empty">
       <AppIcon name="plug" :size="40" class="mx-auto text-muted" />
       <p class="mt-2 text-ink-soft">No connections yet</p>
-      <p class="text-xs text-muted">Add your Ollama server to use AI cards.</p>
+      <p class="text-xs text-muted">Add your Ollama server or a Google AI Studio key to use AI cards.</p>
       <ol class="mx-auto mt-4 max-w-md space-y-1.5 text-left text-xs text-ink-soft" data-testid="connections-help">
         <li class="flex items-start gap-2"><AppIcon name="download" :size="13" class="mt-0.5 shrink-0" /> <span>Install <strong>Ollama</strong> (ollama.com) on this computer, or on another one you can reach.</span></li>
         <li class="flex items-start gap-2"><AppIcon name="terminal" :size="13" class="mt-0.5 shrink-0" /> <span>Download a model in a terminal, for example <span class="font-mono">ollama pull qwen3:14b</span> (a model that supports tools if the AI should act).</span></li>
         <li class="flex items-start gap-2"><AppIcon name="plug" :size="13" class="mt-0.5 shrink-0" /> <span>Press <strong>New connection</strong>. The address is usually <span class="font-mono">http://localhost:11434</span>. Then <strong>Test</strong> shows its models.</span></li>
+        <li class="flex items-start gap-2"><AppIcon name="key" :size="13" class="mt-0.5 shrink-0" /> <span>Prefer Google's models? Create a key at <strong>aistudio.google.com/apikey</strong>, choose <strong>Google AI Studio (Gemini)</strong> as the provider and paste the key. What you ask is then sent to Google.</span></li>
       </ol>
     </div>
 
@@ -116,7 +117,7 @@ const iconBtn = 'inline-flex h-7 w-7 shrink-0 items-center justify-center rounde
 
         <div v-if="store.tests[c.id] && !store.tests[c.id].testing" class="mt-2.5 rounded-control border p-2.5 text-xs" :class="store.tests[c.id].ok ? 'border-line-strong' : 'border-2 border-dashed border-ink'" :data-testid="`connection-result-${c.id}`">
           <p v-if="store.tests[c.id].ok" class="flex items-center gap-1.5 font-semibold">
-            <AppIcon name="check-circle" :size="14" /> Connected: {{ providerName(c.provider) }} {{ store.tests[c.id].version }} · {{ store.tests[c.id].models.length }} model{{ store.tests[c.id].models.length === 1 ? '' : 's' }}
+            <AppIcon name="check-circle" :size="14" /> Connected: {{ providerName(c.provider) }}<template v-if="store.tests[c.id].version">{{ ' ' + store.tests[c.id].version }}</template> · {{ store.tests[c.id].models.length }} model{{ store.tests[c.id].models.length === 1 ? '' : 's' }}
           </p>
           <ExpandableText v-if="store.tests[c.id].ok && store.tests[c.id].models.length" :text="store.tests[c.id].models.join('  ·  ')" :lines="2" />
           <p v-if="!store.tests[c.id].ok" class="flex items-start gap-1.5 font-semibold"><AppIcon name="x-circle" :size="14" class="mt-0.5 shrink-0" /> <span class="break-words">{{ store.tests[c.id].error }}</span></p>

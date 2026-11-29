@@ -65,11 +65,13 @@ internal static class Program
         services.AddSingleton<ICardType, ScheduleTriggerCard>();
         services.AddSingleton<ICardType, ChatTriggerCard>();
         services.AddSingleton<ICardType, ChatReplyCard>();
+        services.AddSingleton<ICardType, GeminiCard>();
         services.AddSingleton<IDataRepository>(_ => new DataRepository(DataPaths.DataDir()));
         services.AddSingleton<IDataService, DataService>();
         services.AddSingleton(_ => new HttpClient(new SocketsHttpHandler { AutomaticDecompression = System.Net.DecompressionMethods.All }) { Timeout = Timeout.InfiniteTimeSpan }); // cards enforce their own timeouts
         services.AddSingleton<IHttpRequestRunner, HttpRequestRunner>();
         services.AddSingleton<IOllamaClient, OllamaClient>();
+        services.AddSingleton<IGeminiClient, GeminiClient>();
         services.AddSingleton<ITool, ReadFileTool>();
         services.AddSingleton<ITool, WriteFileTool>();
         services.AddSingleton<ITool, HttpRequestTool>();

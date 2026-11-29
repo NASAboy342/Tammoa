@@ -31,6 +31,44 @@ public class ConnectionServiceTest
     private static Flow FlowUsing(string connectionId) =>
         new("f1", "Uses it", "", false, JObject.Parse($"{{\"nodes\":[{{\"id\":\"a\",\"type\":\"ai.ollama\",\"params\":{{\"connection\":\"{connectionId}\",\"model\":\"m\"}}}}],\"edges\":[]}}"), DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
 
+    // ---- Google AI Studio (Gemini)
+    [Test]
+    public void Gemini_IsListedWithItsDefaultAddress_AndAKeyIsRequired()
+    {
+        var p = _sut.Providers().Single(x => x.Provider == ConnectionProvider.Gemini);
+        Assert.That((p.DefaultBaseUrl, p.KeyRequired), Is.EqualTo(("https://generativelanguage.googleapis.com", true)));
+        Assert.That(_sut.Providers().Single(x => x.Provider == ConnectionProvider.Ollama).KeyRequired, Is.False);
+        Assert.Throws<ArgumentException>(() => _sut.Create(new SaveConnectionRequest("G", ConnectionProvider.Gemini, p.DefaultBaseUrl, " ", false)));
+        Assert.That(_sut.Create(new SaveConnectionRequest("G", ConnectionProvider.Gemini, p.DefaultBaseUrl, "k", false)).HasKey, Is.True);
+    }
+
+    [Test]
+    public void Gemini_CannotLoseItsKey_ButAnOllamaConnectionCan()
+    {
+        var g = Existing() with { Provider = ConnectionProvider.Gemini };
+        _repo.Get("c1").Returns(g);
+        Assert.Throws<ArgumentException>(() => _sut.Update("c1", new SaveConnectionRequest("G", null, "https://x", null, ClearApiKey: true)));
+        Assert.DoesNotThrow(() => _sut.Update("c1", new SaveConnectionRequest("G", null, "https://x", null))); // empty key = keep the saved one
+        _repo.Get("c1").Returns(Existing());
+        Assert.DoesNotThrow(() => _sut.Update("c1", new SaveConnectionRequest("Home", null, "http://localhost:11434", null, ClearApiKey: true)));
+    }
+
+    [Test]
+    public async Task Gemini_Test_ListsModelsFromGoogle_AndReportsFailuresAsAResult()
+    {
+        var gemini = Substitute.For<IGeminiClient>();
+        var sut = new ConnectionService(_repo, _flows, _ollama, TimeProvider.System, gemini);
+        var g = Existing() with { Provider = ConnectionProvider.Gemini };
+        _repo.Get("c1").Returns(g);
+        gemini.ListModelsAsync(g, default).Returns(new[] { "gemini-2.5-flash" });
+        var ok = await sut.TestAsync("c1", default);
+        Assert.That((ok.Ok, ok.Models.Single()), Is.EqualTo((true, "gemini-2.5-flash")));
+        await _ollama.DidNotReceiveWithAnyArgs().GetVersionAsync(default!, default);
+        gemini.ListModelsAsync(g, default).Returns<IReadOnlyList<string>>(_ => throw new InvalidOperationException("Google says the API key is not valid."));
+        var bad = await sut.TestAsync("c1", default);
+        Assert.That((bad.Ok, bad.Error), Is.EqualTo((false, "Google says the API key is not valid.")));
+    }
+
     // ---- create
     [Test]
     public void Create_TrimsAndNormalises_AndNeverReturnsTheKey()
@@ -139,7 +177,7 @@ public class ConnectionServiceTest
     [Test]
     public void Providers_ListsOllamaWithItsDefaultAddress()
     {
-        var p = _sut.Providers().Single();
+        var p = _sut.Providers().Single(x => x.Provider == ConnectionProvider.Ollama);
         Assert.That(p.Provider, Is.EqualTo(ConnectionProvider.Ollama));
         Assert.That(p.DefaultBaseUrl, Is.EqualTo("http://localhost:11434"));
         Assert.That(p.KeyRequired, Is.False);

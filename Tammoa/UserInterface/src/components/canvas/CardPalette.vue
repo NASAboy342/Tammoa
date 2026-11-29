@@ -30,6 +30,11 @@ onUnmounted(() => {
   window.removeEventListener('keydown', onKey)
 })
 
+defineExpose({ openPalette })
+async function openPalette() {
+  if (!open.value) await toggle()
+}
+
 async function toggle() {
   open.value = !open.value
   if (open.value) {

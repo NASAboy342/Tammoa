@@ -14,6 +14,9 @@ import type { GuideExample } from '@/services/cardApi'
 import type { NodeRunStatus } from '@/services/runApi'
 import { useCardTypeStore } from '@/stores/cardTypeStore'
 import { useRunStore } from '@/stores/runStore'
+import ContextMenu from '@/components/context-menu/ContextMenu.vue'
+import { useContextMenu } from '@/components/context-menu/useContextMenu'
+import { shortcut, tidy, type MenuItem } from '@/components/context-menu/contextMenu'
 import { useScheduleStore } from '@/stores/scheduleStore'
 import { CHAT_TRIGGER, scheduleLine } from '@/helpers/chat'
 import { canConnect, freeSpot, hasTrigger, makeNode, newId, removeEdge, removeNodes, toDefinition, toDraft, type Draft } from '@/helpers/flowDraft'
@@ -198,6 +201,35 @@ function select(sel: Selection | null) {
 function selectMany(ids: string[]) {
   selectedIds.value = ids
   selection.value = ids.length === 1 ? { kind: 'node', id: ids[0] } : null
+}
+
+// ---- right-click menu: the quick actions of the toolbar and the keyboard, on the thing under the pointer
+const menu = useContextMenu()
+const palette = ref<InstanceType<typeof CardPalette> | null>(null)
+function canvasMenu(e: MouseEvent, target: { kind: 'node' | 'group' | 'edge' | 'background'; id?: string }) {
+  // the card/group/connection under the pointer becomes the selection first (unless it already is part of it), like a file manager
+  if (target.kind === 'edge') select({ kind: 'edge', id: target.id! })
+  else if (target.kind === 'node' && !selectedIds.value.includes(target.id!)) select({ kind: 'node', id: target.id! })
+  else if (target.kind === 'group' && !(selection.value?.kind === 'group' && selection.value.id === target.id)) select({ kind: 'group', id: target.id! })
+  const cardsSelected = selectedIds.value.length > 0
+  const items: MenuItem[] =
+    target.kind === 'edge'
+      ? [{ id: 'remove-connection', label: 'Remove connection', icon: 'trash', danger: true, shortcut: 'Del', run: removeSelection }]
+      : target.kind === 'background'
+        ? tidy([
+            { id: 'add-card', label: 'Add card…', icon: 'plus', run: () => void palette.value?.openPalette() },
+            { id: 'select-all', label: 'Select all', icon: 'layers', shortcut: shortcut('A'), disabled: draft.nodes.length === 0, run: () => selectMany(draft.nodes.map((n) => n.id)) },
+            cardsSelected && { id: 'copy', label: 'Copy', icon: 'copy', shortcut: shortcut('D'), separatorBefore: true, run: copySelection },
+            cardsSelected && { id: 'delete', label: 'Delete…', icon: 'trash', danger: true, shortcut: 'Del', run: removeSelection },
+          ])
+        : tidy([
+            { id: 'copy', label: selectedGroup.value ? 'Copy group' : selectedIds.value.length > 1 ? 'Copy cards' : 'Copy card', icon: 'copy', shortcut: shortcut('D'), run: copySelection },
+            selectedGroup.value
+              ? { id: 'ungroup', label: 'Ungroup', icon: 'ungroup', run: ungroupSelection }
+              : { id: 'group', label: 'Group', icon: 'layers', disabled: selectedIds.value.length < 2, run: groupSelection },
+            { id: 'delete', label: 'Delete…', icon: 'trash', danger: true, shortcut: 'Del', separatorBefore: true, run: removeSelection },
+          ])
+  menu.open(e, items)
 }
 
 function say(text: string) {
@@ -436,7 +468,7 @@ const inputCls =
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <CardPalette :types="cards.types" :icon-for="cards.iconFor" :loading="cards.loading" @add="addCard" />
+          <CardPalette ref="palette" :types="cards.types" :icon-for="cards.iconFor" :loading="cards.loading" @add="addCard" />
           <span v-if="loops.loops.length" class="relative block w-36" title="How many times one card may run in one run. A loop that never ends stops here.">
             <AppIcon name="refresh" :size="14" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
             <input v-model="loopLimit" type="number" min="1" max="1000" aria-label="Loop limit" placeholder="Loop limit (50)" :class="inputCls" data-testid="loop-limit" />
@@ -510,6 +542,7 @@ const inputCls =
             @copy="copySelection"
             @connect="connect"
             @remove="removeSelection"
+            @menu="canvasMenu"
           />
           <p v-if="notice" class="pointer-events-none absolute left-1/2 top-3 flex -translate-x-1/2 items-center gap-1.5 rounded-control border-2 border-dashed border-ink bg-surface px-3 py-1.5 text-xs font-semibold" data-testid="canvas-notice">
             <AppIcon name="info" :size="14" /> {{ notice }}
@@ -571,6 +604,7 @@ const inputCls =
       </div>
     </template>
 
+    <ContextMenu v-if="menu.state.value" v-bind="menu.state.value" label="Canvas actions" @close="menu.close" />
     <ConfirmDialog v-if="pendingDelete" :title="pendingDelete.title" :message="pendingDelete.message" confirm-label="Delete" confirm-icon="trash" danger @confirm="confirmRemove" @cancel="pendingDelete = null" />
     <DeleteFlowDialog v-if="confirmingDelete && flow" :flow-name="flow.name" :busy="deleteBusy" :error="deleteError" @confirm="confirmDelete" @cancel="confirmingDelete = false" />
   </section>

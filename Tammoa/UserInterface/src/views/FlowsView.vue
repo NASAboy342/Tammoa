@@ -6,6 +6,9 @@ import FlowSwitch from '@/components/FlowSwitch.vue'
 import FlowFormDialog from '@/components/FlowFormDialog.vue'
 import DeleteFlowDialog from '@/components/DeleteFlowDialog.vue'
 import TemplateDialog from '@/components/TemplateDialog.vue'
+import ContextMenu from '@/components/context-menu/ContextMenu.vue'
+import { useContextMenu } from '@/components/context-menu/useContextMenu'
+import { tidy, type MenuItem } from '@/components/context-menu/contextMenu'
 import { useFlowStore } from '@/stores/flowStore'
 import { useScheduleStore } from '@/stores/scheduleStore'
 import { CHAT_TRIGGER, hasTriggerType, scheduleLine } from '@/helpers/chat'
@@ -21,6 +24,18 @@ const dialogError = ref<string | null>(null)
 const dialogBusy = ref(false)
 const toDelete = ref<FlowSummary | null>(null)
 const picking = ref(false)
+const menu = useContextMenu()
+
+/** Right-click on a flow row: the same quick actions as the row's buttons. */
+function rowMenu(flow: FlowSummary): MenuItem[] {
+  return tidy([
+    { id: 'open', label: 'Open', icon: 'edit', run: () => void router.push({ name: 'flow-edit', params: { id: flow.id } }) },
+    hasTriggerType(flow.triggers, CHAT_TRIGGER) && { id: 'chat', label: 'Chat', icon: 'message-circle', run: () => void router.push({ name: 'flow-chat', params: { id: flow.id } }) },
+    { id: 'toggle', label: flow.enabled ? 'Disable' : 'Enable', icon: 'power', run: () => void store.setEnabled(flow.id, !flow.enabled).then(schedules.load).catch(() => {}) },
+    { id: 'duplicate', label: 'Duplicate', icon: 'copy', run: () => void store.duplicate(flow.id).catch(() => {}) },
+    { id: 'delete', label: 'Delete…', icon: 'trash', danger: true, separatorBefore: true, run: () => openDelete(flow) },
+  ])
+}
 
 let refresh: ReturnType<typeof setInterval> | undefined
 onMounted(() => {
@@ -140,6 +155,7 @@ const iconBtn =
         :key="flow.id"
         class="flex flex-wrap items-center gap-3 rounded-card border border-line p-3.5"
         :data-testid="`flow-row-${flow.id}`"
+        @contextmenu="menu.open($event, rowMenu(flow))"
       >
         <AppIcon name="git-branch" :size="18" class="text-muted" />
         <div class="min-w-0 flex-1 basis-48">
@@ -189,6 +205,7 @@ const iconBtn =
       </li>
     </ul>
 
+    <ContextMenu v-if="menu.state.value" v-bind="menu.state.value" label="Flow actions" @close="menu.close" />
     <TemplateDialog v-if="picking" @created="templateCreated" @cancel="picking = false" />
     <FlowFormDialog v-if="creating" :busy="dialogBusy" :error="dialogError" @submit="submitCreate" @cancel="creating = false" />
     <DeleteFlowDialog v-if="toDelete" :flow-name="toDelete.name" :busy="dialogBusy" :error="dialogError" @confirm="confirmDelete" @cancel="toDelete = null" />

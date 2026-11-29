@@ -50,6 +50,8 @@ const emit = defineEmits<{
   resize: [id: string, w: number, h: number]
   fit: [id: string]
   remove: []
+  /** Right-click (or the ContextMenu key) on a card, group, connection or the empty canvas. */
+  menu: [e: MouseEvent, target: { kind: 'node' | 'group' | 'edge' | 'background'; id?: string }]
 }>()
 
 const el = ref<HTMLElement | null>(null)
@@ -130,6 +132,7 @@ function gesture(move: (e: PointerEvent) => void, end: (e: PointerEvent) => void
 
 function onBackgroundDown(e: PointerEvent) {
   el.value?.focus()
+  if (e.button !== 0) return // a right-click opens the menu and must not clear the selection
   if (e.shiftKey) return onMarqueeDown(e)
   emit('select', null)
   const start = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y }
@@ -179,6 +182,7 @@ function dragCards(e: PointerEvent, ids: string[], onClick?: () => void) {
 
 function onNodeDown(e: PointerEvent, node: DraftNode) {
   el.value?.focus()
+  if (e.button !== 0) return // right-click: the menu decides (see FlowEditView.canvasMenu); no drag, no selection change
   if (e.shiftKey || e.ctrlKey || e.metaKey) {
     // add the card to the selection, or take it out
     emit('selectMany', selectedSet.value.has(node.id) ? props.selectedIds.filter((i) => i !== node.id) : [...props.selectedIds, node.id])
@@ -195,6 +199,7 @@ function onNodeDown(e: PointerEvent, node: DraftNode) {
 /** Click a group's name bar to select the group; drag it to move the group's cards together. */
 function onGroupDown(e: PointerEvent, group: DraftGroup) {
   el.value?.focus()
+  if (e.button !== 0) return
   emit('select', { kind: 'group', id: group.id })
   dragCards(e, group.nodeIds)
 }
@@ -256,7 +261,20 @@ function onKey(e: KeyboardEvent) {
     emit('copy')
     return
   }
-  if ((e.key === 'Delete' || e.key === 'Backspace') && (props.selection || props.selectedIds.length > 0) && e.target === el.value) {
+  const onCard = (e.target as HTMLElement | null)?.closest('[data-node-card],[data-group-head]') ?? null
+  if (e.key === 'Enter' && onCard && e.target === onCard) {
+    // a focused card is "clicked" by Enter: it becomes the selection (its settings open on the side)
+    e.preventDefault()
+    const gid = onCard.getAttribute('data-group-head')
+    emit('select', gid ? { kind: 'group', id: gid } : { kind: 'node', id: onCard.getAttribute('data-node-id')! })
+    return
+  }
+  if (onCard && e.target === onCard && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+    e.preventDefault()
+    emit('copy')
+    return
+  }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && (props.selection || props.selectedIds.length > 0) && (e.target === el.value || (onCard && e.target === onCard))) {
     e.preventDefault()
     emit('remove')
   }
@@ -293,6 +311,7 @@ function nodeClass(node: DraftNode) {
     @pointerdown.self="onBackgroundDown"
     @wheel.prevent="onWheel"
     @keydown="onKey"
+    @contextmenu="$event.target === el && emit('menu', $event, { kind: 'background' })"
   >
     <div class="pointer-events-none absolute left-0 top-0 origin-top-left" data-testid="canvas-layer" :style="{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})` }">
       <div
@@ -308,7 +327,11 @@ function nodeClass(node: DraftNode) {
           class="pointer-events-auto flex h-[26px] max-w-full cursor-grab items-center gap-1.5 truncate px-2.5 text-[11px] font-semibold text-ink-soft active:cursor-grabbing"
           :title="`Group: ${f.group.name} (click to select, drag to move)`"
           :data-testid="`group-head-${f.group.id}`"
+          :data-group-head="f.group.id"
+          tabindex="0"
+          :aria-label="`Group ${f.group.name}`"
           @pointerdown.stop="onGroupDown($event, f.group)"
+          @contextmenu.stop="emit('menu', $event, { kind: 'group', id: f.group.id })"
         >
           <AppIcon name="layers" :size="12" class="shrink-0" />
           <span class="truncate" data-testid="group-title">{{ f.group.name }}</span>
@@ -326,7 +349,7 @@ function nodeClass(node: DraftNode) {
         <g v-for="p in paths" :key="p.id" :data-testid="`edge-${p.id}`" :data-loop="p.loop ? 'true' : undefined">
           <path :d="p.d" fill="none" stroke="var(--ink)" :stroke-width="selection?.kind === 'edge' && selection.id === p.id ? 3 : 1.5" :stroke-dasharray="p.loop ? '7 5' : undefined" stroke-linecap="round" />
           <text v-if="p.label" :x="p.label.x" :y="p.label.y" text-anchor="middle" font-size="10" font-weight="600" fill="var(--ink-soft)" class="pointer-events-none select-none" data-testid="loop-label">loop</text>
-          <path :d="p.d" fill="none" stroke="transparent" stroke-width="16" style="pointer-events: stroke; cursor: pointer" @pointerdown.stop="emit('select', { kind: 'edge', id: p.id })" />
+          <path :d="p.d" fill="none" stroke="transparent" stroke-width="16" style="pointer-events: stroke; cursor: pointer" data-icon-exempt="connection line: pointer only (select the cards at its ends with the keyboard)" @pointerdown.stop="emit('select', { kind: 'edge', id: p.id })" @contextmenu.stop="emit('menu', $event, { kind: 'edge', id: p.id })" />
         </g>
         <path v-if="linkPath" :d="linkPath" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="5 4" />
       </svg>
@@ -339,6 +362,7 @@ function nodeClass(node: DraftNode) {
         :data-testid="`node-${node.id}`"
         :data-status="states[node.id] ?? 'idle'"
         role="group"
+        tabindex="0"
         :aria-label="node.name"
         :title="`${node.name} (${types[node.type]?.name ?? node.type})`"
         class="group pointer-events-auto absolute flex cursor-grab items-center gap-2.5 rounded-card bg-surface pl-3 active:cursor-grabbing"
@@ -347,6 +371,7 @@ function nodeClass(node: DraftNode) {
         :data-size="`${sizeFor(node).w}x${sizeFor(node).h}`"
         :data-manual-size="node.size ? 'true' : undefined"
         @pointerdown.stop="onNodeDown($event, node)"
+        @contextmenu.stop="emit('menu', $event, { kind: 'node', id: node.id })"
       >
         <span
           v-if="!types[node.type]?.isTrigger"

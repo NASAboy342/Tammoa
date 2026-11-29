@@ -79,9 +79,16 @@ e2e/                            Playwright: app.spec.ts, flows.spec.ts, icons.sp
 - **Param visibility:** `CardParamInfo.visibleWhen` (from the backend) is honoured by `paramShown` in `helpers/toolCalls.ts` (the Schedule card shows only the fields of the chosen type).
 - Icons added: `message-circle`, `send`, `reply` (also in the Foundation icon set).
 
+## Right-click menus and keyboard (Foundation rules 8 and 9)
+- `src/components/context-menu/` (copied from Foundation): `ContextMenu`, `useContextMenu`, pure `contextMenu.ts`, `enterActivate.ts`, `contextPolicy.ts` (+ spec). `main.ts` installs the Enter safety net and the context-menu policy (no browser menu; native menu only in text fields / editors / with a selection).
+- **Menus:** flow row (Open, Chat, Enable/Disable, Duplicate, Delete), canvas card / several cards (Copy, Group or Ungroup, Delete), group bar, connection (Remove), empty canvas (Add card, Select all, Copy and Delete when cards are selected), run row (Show, Cancel or Delete), chat message (Copy message, Clear), chat area (Clear). Each item calls the same function as the toolbar button / shortcut, so Delete still asks first. Tammoa has no clipboard paste: Copy means duplicate in place.
+- **Right-click never changes the selection by itself:** the canvas pointerdown handlers ignore non-primary buttons; `FlowEditView.canvasMenu` selects the target only when it is not already selected.
+- **Keyboard:** canvas cards and group bars are focusable (`tabindex=0`): Enter selects (settings open), Delete removes (with confirmation), Ctrl/Cmd+D copies; the ContextMenu key / Shift+F10 opens their menu. A connection line is pointer-only (`data-icon-exempt`).
+
 ## Feature log
 | Date | Feature | Notes |
 |---|---|---|
+| 2026-11-29 | Right-click menus, Enter activation | Shared `context-menu` component wired to rows, cards, groups, connections, canvas, runs and chat; focusable cards; global Enter activation and native-menu policy. Fully wired. Tests: unit `contextMenu.spec` (11); e2e `keyboard-and-menu.spec` (10: focus audit on every route, Enter, menus, policy). |
 | 2026-11-29 | Chat page, schedule info | `ChatView` + `chatStore`, Chat links, schedule line in list and editor, `visibleWhen` params, 3 icons. Fully wired. Tests: unit `chat.spec`; e2e `chat-and-schedule.spec` (10), icon audit and WebKit check of the chat room. |
 | 2026-11-20 | Scaffold | Backend version pill + theme toggle in the header |
 | 2026-11-21 | Live AI output + Data card | `LiveOutput` in the inspector status block; `StoredField` / `DataCardsPanel` / `dataStore` / `dataApi`; `data-changed` handled in `eventsApi` → `runStore`; Data in the "How data moves" lesson. e2e: `live.spec.ts` (held fake model: live thinking/answer in every tab, cancel closes the stream, silence timeout, API view, parallel runs), `data-card.spec.ts` (26 specs); WebKit checks for streaming and the stored editor. |

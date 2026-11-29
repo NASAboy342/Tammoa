@@ -79,6 +79,10 @@ Open **Agent** in the top bar. Switch **Agent access** on, press **Copy for the 
 - Cards that ran more than once show `×N`; in the side panel use the round arrows to read what each earlier round got and produced (last 10 kept).
 - **Card size:** cards grow to show their whole title. Drag the small handle at a card's bottom-right corner to resize it; double-click the handle to return to automatic.
 
+## Right-click menus and keyboard
+- **Right-click** a flow, a card (or several), a group bar, a connection, the empty canvas, a run or a chat message: the menu lists the quick actions for it (Open, Copy, Group, Delete, Add card, Select all, Copy message, ...) with their shortcuts. Arrow keys move, Enter chooses, Esc closes. With the keyboard use the menu key or Shift+F10 on a focused card.
+- **Enter does what a click does** on whatever has focus (Tab moves between controls). On the canvas, Tab to a card and press Enter to open its settings, Delete to remove it. Text fields keep the normal Cut / Copy / Paste menu.
+
 ## Selecting, grouping and copying cards
 - **Select several:** Shift-click cards, or hold Shift and drag a rectangle on the empty canvas (Ctrl/Cmd+A selects all). Drag any selected card to move them all together.
 - **Group:** select two or more cards and press the group button in the toolbar; type a name for the group there. Click the group's name bar to select the group (drag it to move all its cards). *Ungroup* keeps the cards.

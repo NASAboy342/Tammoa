@@ -3,6 +3,9 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import AppIcon from '@/components/icons/AppIcon.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import ContextMenu from '@/components/context-menu/ContextMenu.vue'
+import { useContextMenu } from '@/components/context-menu/useContextMenu'
+import { tidy, type MenuItem } from '@/components/context-menu/contextMenu'
 import { flowApi } from '@/services/flowApi'
 import type { ChatRole } from '@/services/chatApi'
 import { useChatStore } from '@/stores/chatStore'
@@ -21,6 +24,14 @@ const cardNames = ref<Record<string, string>>({})
 const draft = ref('')
 const list = ref<HTMLElement | null>(null)
 const box = ref<HTMLTextAreaElement | null>(null)
+const menu = useContextMenu()
+const copy = (text: string) => void navigator.clipboard?.writeText(text).catch(() => {})
+function messageMenu(text: string): MenuItem[] {
+  return [{ id: 'copy-message', label: 'Copy message', icon: 'copy', run: () => copy(text) }, ...chatMenu()]
+}
+function chatMenu(): MenuItem[] {
+  return tidy([{ id: 'clear-chat', label: 'Clear the conversation…', icon: 'trash', danger: true, separatorBefore: true, disabled: pending.value || chat.messages.length === 0, run: () => { clearError.value = null; clearing.value = true } }])
+}
 const clearing = ref(false)
 const clearError = ref<string | null>(null)
 
@@ -120,7 +131,7 @@ const btn = 'inline-flex min-h-9 items-center gap-2 rounded-control border borde
     </div>
 
     <template v-else>
-      <div ref="list" class="min-h-0 flex-1 space-y-3 overflow-y-auto py-4" data-testid="chat-messages" aria-live="polite">
+      <div ref="list" class="min-h-0 flex-1 space-y-3 overflow-y-auto py-4" data-testid="chat-messages" aria-live="polite" @contextmenu="menu.open($event, chatMenu())">
         <div v-if="chat.messages.length === 0 && !pending" class="mt-10 text-center text-xs text-ink-soft" data-testid="chat-empty">
           <AppIcon name="message-circle" :size="36" class="mx-auto text-muted" />
           <p class="mt-2 font-semibold">Say something</p>
@@ -133,6 +144,7 @@ const btn = 'inline-flex min-h-9 items-center gap-2 rounded-control border borde
           class="flex gap-2"
           :class="m.role === 'user' ? 'flex-row-reverse' : ''"
           :data-testid="`chat-msg-${m.role}`"
+          @contextmenu.stop="menu.open($event, messageMenu(m.text))"
         >
           <AppIcon :name="ROLE[m.role].icon" :size="16" class="mt-2 shrink-0 text-muted" />
           <div
@@ -179,6 +191,7 @@ const btn = 'inline-flex min-h-9 items-center gap-2 rounded-control border borde
       </form>
     </template>
 
+    <ContextMenu v-if="menu.state.value" v-bind="menu.state.value" label="Chat actions" @close="menu.close" />
     <ConfirmDialog
       v-if="clearing"
       title="Clear the conversation?"

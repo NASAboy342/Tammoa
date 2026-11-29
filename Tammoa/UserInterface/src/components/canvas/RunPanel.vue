@@ -5,9 +5,22 @@ import AppIcon from '@/components/icons/AppIcon.vue'
 import type { FlowRun } from '@/services/runApi'
 import { formatDuration, runStatusIcon, statusLabel } from '@/helpers/runHelpers'
 import { formatWhen } from '@/helpers/flowHelpers'
+import ContextMenu from '@/components/context-menu/ContextMenu.vue'
+import { useContextMenu } from '@/components/context-menu/useContextMenu'
+import { tidy, type MenuItem } from '@/components/context-menu/contextMenu'
 
 const props = defineProps<{ runs: FlowRun[]; activeId: string | null; now?: number }>()
 const emit = defineEmits<{ select: [id: string]; cancel: [id: string]; remove: [id: string]; clear: [] }>()
+
+const menu = useContextMenu()
+function runMenu(run: FlowRun): MenuItem[] {
+  return tidy([
+    { id: 'show', label: 'Show this run', icon: 'eye', run: () => emit('select', run.id) },
+    run.status === 'running'
+      ? { id: 'cancel', label: 'Cancel run', icon: 'stop', danger: true, separatorBefore: true, run: () => emit('cancel', run.id) }
+      : { id: 'delete', label: 'Delete this run', icon: 'trash', danger: true, separatorBefore: true, run: () => emit('remove', run.id) },
+  ])
+}
 
 const finished = computed(() => props.runs.filter((r) => r.status !== 'running').length)
 const tool = 'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-control border hover:bg-surface-hover'
@@ -33,7 +46,7 @@ const tool = 'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-c
     </div>
     <p v-if="!runs.length" class="flex items-center gap-1.5 text-xs text-muted" data-testid="runs-empty"><AppIcon name="clock" :size="13" /> No runs yet</p>
     <ul v-else class="space-y-1.5">
-      <li v-for="run in runs.slice(0, 20)" :key="run.id" class="flex items-center gap-1.5" :data-testid="`run-row-${run.id}`" :data-status="run.status">
+      <li v-for="run in runs.slice(0, 20)" :key="run.id" class="flex items-center gap-1.5" :data-testid="`run-row-${run.id}`" :data-status="run.status" @contextmenu="menu.open($event, runMenu(run))">
         <button
           type="button"
           class="flex min-w-0 flex-1 items-center gap-2 rounded-control border px-2 py-1.5 text-left text-xs hover:bg-surface-hover"
@@ -56,5 +69,6 @@ const tool = 'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-c
       </li>
     </ul>
     <p v-if="runs.length > 20" class="mt-1.5 text-[11px] text-muted">Showing the newest 20 of {{ runs.length }}.</p>
-  </div>
+    <ContextMenu v-if="menu.state.value" v-bind="menu.state.value" label="Run actions" @close="menu.close" />
+</div>
 </template>

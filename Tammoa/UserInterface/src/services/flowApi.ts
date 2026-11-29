@@ -27,6 +27,8 @@ export interface FlowSummary {
   cardCount: number
   createdAt: string
   updatedAt: string
+  /** The distinct trigger card types of the flow (e.g. `trigger.chat`). */
+  triggers: string[]
 }
 
 /** Portable file format (export/import). UI for it comes later; the contract is ready. */

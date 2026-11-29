@@ -214,7 +214,7 @@ test.describe('the backend keeps what each card received', () => {
 test.describe('Guide tab: a tutorial for every card', () => {
   test('every card type has a guide with its overview, an output example and examples', async ({ page, request }) => {
     const types = (await (await request.get('/api/cards/types')).json()) as { type: string; name: string; guide: { overview: string; inputNote: string; examples: { title: string; params?: unknown }[]; tips?: string[] } }[]
-    expect(types).toHaveLength(12)
+    expect(types).toHaveLength(15)
     const nodes = types.map((t, i) => card(`c${i}`, t.type, {}, (i % 4) * 230, Math.floor(i / 4) * 90, t.name))
     const flow = await makeFlow(request, nodes)
     await open(page, flow.id)

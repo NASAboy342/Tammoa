@@ -15,6 +15,9 @@ public interface IRunEventBus
     /// <summary>Tells every UI that the stored text of a Data card changed.</summary>
     void PublishDataChanged(string flowId, string cardId);
 
+    /// <summary>Tells every UI that the conversation of a flow's chat changed (a message was added or the chat was cleared).</summary>
+    void PublishChatChanged(string flowId);
+
     /// <summary>Subscribes until <paramref name="ct"/> is cancelled.</summary>
     ChannelReader<RunEvent> Subscribe(CancellationToken ct);
 }

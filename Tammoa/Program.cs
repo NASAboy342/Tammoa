@@ -62,6 +62,9 @@ internal static class Program
         services.AddSingleton<ICardType, WriteFileCard>();
         services.AddSingleton<ICardType, OllamaCard>();
         services.AddSingleton<ICardType, DataStoreCard>();
+        services.AddSingleton<ICardType, ScheduleTriggerCard>();
+        services.AddSingleton<ICardType, ChatTriggerCard>();
+        services.AddSingleton<ICardType, ChatReplyCard>();
         services.AddSingleton<IDataRepository>(_ => new DataRepository(DataPaths.DataDir()));
         services.AddSingleton<IDataService, DataService>();
         services.AddSingleton(_ => new HttpClient(new SocketsHttpHandler { AutomaticDecompression = System.Net.DecompressionMethods.All }) { Timeout = Timeout.InfiniteTimeSpan }); // cards enforce their own timeouts
@@ -89,6 +92,9 @@ internal static class Program
         services.AddSingleton<IRunRepository, RunRepository>();
         services.AddSingleton<IRunEventBus, RunEventBus>();
         services.AddSingleton<IRunService, RunService>();
+        services.AddSingleton<IChatRepository>(_ => new ChatRepository(DataPaths.DatabaseFile()));
+        services.AddSingleton<IChatService, ChatService>();
+        services.AddSingleton<ISchedulerService, SchedulerService>();
         using var provider = services.BuildServiceProvider();
 
         app.UseAgentAccess(provider.GetRequiredService<IAgentAccessService>()); // before the endpoints: it scopes requests that carry an agent token
@@ -99,6 +105,7 @@ internal static class Program
         app.MapDataEndpoints(provider.GetRequiredService<IDataService>());
         app.MapRunEndpoints(provider.GetRequiredService<IRunService>(), provider.GetRequiredService<IRunEventBus>());
         app.MapAppSupportEndpoints(provider.GetRequiredService<ISettingsService>(), provider.GetRequiredService<IUpdateService>(), provider.GetRequiredService<IBackupService>(), provider.GetRequiredService<IFlowTemplateService>());
+        app.MapChatEndpoints(provider.GetRequiredService<IChatService>(), provider.GetRequiredService<ISchedulerService>());
         app.MapAgentEndpoints(provider.GetRequiredService<IAgentAccessService>());
 
 #if DEBUG
@@ -116,8 +123,11 @@ internal static class Program
             .SetResizable(true);
 
         app.RunAsync();
+        var scheduler = provider.GetRequiredService<ISchedulerService>();
+        scheduler.Start(); // schedule triggers run while the window is open
         window.Load(appUrl);
         window.WaitForClose();
+        scheduler.Stop();
 #if DEBUG
         try { File.Delete(PortFinder.PortFile()); } catch (IOException) { /* best effort: a stale file only points at a closed port */ }
 #endif

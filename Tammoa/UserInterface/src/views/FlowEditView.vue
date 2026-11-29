@@ -14,6 +14,8 @@ import type { GuideExample } from '@/services/cardApi'
 import type { NodeRunStatus } from '@/services/runApi'
 import { useCardTypeStore } from '@/stores/cardTypeStore'
 import { useRunStore } from '@/stores/runStore'
+import { useScheduleStore } from '@/stores/scheduleStore'
+import { CHAT_TRIGGER, scheduleLine } from '@/helpers/chat'
 import { canConnect, freeSpot, hasTrigger, makeNode, newId, removeEdge, removeNodes, toDefinition, toDraft, type Draft } from '@/helpers/flowDraft'
 import { connectionsTouching, copyCards, copyGroup, groupBox, groupNodes, renameGroup, removeGroupWithCards, ungroup } from '@/helpers/groups'
 import { sizeOf } from '@/helpers/cardSize'
@@ -26,6 +28,7 @@ const router = useRouter()
 const id = String(route.params.id)
 const cards = useCardTypeStore()
 const runs = useRunStore()
+const schedules = useScheduleStore()
 
 const flow = ref<Flow | null>(null)
 const name = ref('')
@@ -102,6 +105,8 @@ const snapshot = () => JSON.stringify(draft)
 const dirty = computed(() => !!flow.value && (name.value !== flow.value.name || description.value !== flow.value.description || snapshot() !== savedSnapshot.value))
 const valid = computed(() => name.value.trim().length > 0)
 const triggerPresent = computed(() => hasTrigger(draft, cards.byType))
+const hasChat = computed(() => draft.nodes.some((n) => n.type === CHAT_TRIGGER))
+const scheduleInfo = computed(() => scheduleLine(schedules.forFlow(id)))
 const canRun = computed(() => !dirty.value && triggerPresent.value && !saving.value)
 const runTip = computed(() => (!triggerPresent.value ? 'Add a trigger card first' : dirty.value ? 'Save before running' : 'Run the flow'))
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -204,6 +209,7 @@ function say(text: string) {
 onMounted(async () => {
   void cards.load()
   void runs.loadForFlow(id)
+  void schedules.load()
   try {
     adopt(await flowApi.get(id))
   } catch (e) {
@@ -340,6 +346,7 @@ async function save() {
   try {
     adopt(await flowApi.update(id, { name: name.value, description: description.value, definition: toDefinition(flow.value.definition, draft) }))
     saved.value = true
+    void schedules.load()
   } catch (e) {
     error.value = message(e)
   } finally {
@@ -364,6 +371,7 @@ async function toggle() {
   try {
     const updated = await (flow.value.enabled ? flowApi.disable(id) : flowApi.enable(id))
     flow.value = { ...flow.value, enabled: updated.enabled, updatedAt: updated.updatedAt }
+    void schedules.load()
   } catch (e) {
     error.value = message(e)
   } finally {
@@ -446,6 +454,27 @@ const inputCls =
             <button type="button" :class="[selBtn, 'border-ink']" :title="selectedGroup ? 'Delete the group and its cards' : 'Delete the selected cards'" aria-label="Delete" data-testid="sel-delete" @click="removeSelection"><AppIcon name="trash" :size="15" /></button>
           </div>
           <span class="flex-1" />
+          <span
+            v-if="scheduleInfo"
+            class="inline-flex min-h-9 items-center gap-1.5 rounded-control px-2.5 text-xs font-semibold"
+            :class="scheduleInfo.error ? 'border-2 border-ink' : scheduleInfo.paused ? 'border border-dashed border-line-strong text-ink-soft' : 'border border-line-strong'"
+            :title="scheduleInfo.title"
+            data-testid="edit-schedule"
+          >
+            <AppIcon :name="scheduleInfo.error ? 'alert' : 'calendar'" :size="14" /> {{ scheduleInfo.text }}
+          </span>
+          <RouterLink
+            v-if="hasChat && !dirty"
+            :to="{ name: 'flow-chat', params: { id } }"
+            class="inline-flex min-h-9 items-center gap-2 rounded-control border border-ink px-3.5 text-xs font-semibold hover:bg-surface-hover"
+            title="Chat with this flow"
+            data-testid="edit-chat"
+          >
+            <AppIcon name="message-circle" :size="15" /> Chat
+          </RouterLink>
+          <span v-else-if="hasChat" class="inline-flex min-h-9 items-center gap-2 rounded-control border border-dashed border-line-strong px-3.5 text-xs font-semibold text-muted" title="Save the flow to open its chat" data-testid="edit-chat-disabled">
+            <AppIcon name="message-circle" :size="15" /> Chat
+          </span>
           <span class="relative block w-56">
             <AppIcon name="zap" :size="15" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
             <input v-model="runInput" type="text" aria-label="Run input" placeholder="Run input (text or JSON)" :class="inputCls" data-testid="run-input" autocomplete="off" @keydown.enter.prevent="run" />

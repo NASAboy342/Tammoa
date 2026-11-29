@@ -61,6 +61,11 @@ public static class AgentApi
         new("POST", "/api/backup/restore", "Restoring changes the user's flows and connections: only the user does it."),
         new("POST", "/api/backup/restore-file", "Same as restore."),
         new("POST", "/api/backup/open-folder", "Opens a window on the user's computer."),
+        new("GET", "/api/flows/{id}/chat", "The chat of a flow is the user's conversation."),
+        new("POST", "/api/flows/{id}/chat/messages", "Sending a chat message runs the flow: only the user does it."),
+        new("POST", "/api/flows/{id}/chat/cancel", "Belongs to the user's chat."),
+        new("DELETE", "/api/flows/{id}/chat", "The chat history belongs to the user."),
+        new("GET", "/api/schedules", "A convenience of the UI; an agent reads the Schedule triggers in the flow definition."),
         new("GET", "/api/templates", "A convenience of the UI; an agent builds its own definition."),
         new("POST", "/api/templates/{id}/create", "A convenience of the UI; an agent creates flows with POST /api/flows."),
     ];

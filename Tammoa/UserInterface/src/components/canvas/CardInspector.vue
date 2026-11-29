@@ -17,7 +17,7 @@ import type { DraftNode } from '@/helpers/flowDraft'
 import { defaultParams } from '@/helpers/flowDraft'
 import { formatWhen } from '@/helpers/flowHelpers'
 import { tpl } from '@/helpers/fields'
-import { paramVisible, toolCallsOf } from '@/helpers/toolCalls'
+import { paramShown, toolCallsOf } from '@/helpers/toolCalls'
 import { formatDuration, nodeStatusIcon, roundsOf, statusLabel, type NodeRunPick } from '@/helpers/runHelpers'
 import IconField from '@/components/forms/IconField.vue'
 import ExpandableText from '@/components/ExpandableText.vue'
@@ -125,7 +125,7 @@ const hasData = (id: InspectorTab) => (id === 'input' ? realInput.value !== unde
     <div v-if="tab === 'settings'" class="space-y-3" role="tabpanel" data-testid="panel-settings">
       <IconField :model-value="node.name" label="Card name" icon="edit" :maxlength="100" testid="inspector-name" @update:model-value="emit('rename', $event)" />
       <ParamField
-        v-for="p in (info?.params ?? []).filter((x) => paramVisible(x.key, values))"
+        v-for="p in (info?.params ?? []).filter((x) => paramShown(x, values))"
         :key="p.key"
         :param="p"
         :model-value="values[p.key]"

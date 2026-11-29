@@ -177,6 +177,24 @@ public class FlowServiceTest
 
     // --- delete (strict confirmation)
     [Test]
+    public void Delete_AlsoDeletesTheChatOfTheFlow()
+    {
+        var chats = Substitute.For<Tammoa.Repositories.IChatRepository>();
+        var sut = new FlowService(_repo, _time, _validator, _data, chats);
+        _repo.Get("abc").Returns(Existing());
+        sut.Delete("abc", "Daily report");
+        chats.Received(1).DeleteFlow("abc");
+    }
+
+    [Test]
+    public void List_NamesTheTriggerTypesOfEachFlow()
+    {
+        var def = JObject.Parse("{\"nodes\":[{\"id\":\"a\",\"type\":\"trigger.chat\"},{\"id\":\"b\",\"type\":\"trigger.chat\"},{\"id\":\"c\",\"type\":\"trigger.schedule\"},{\"id\":\"d\",\"type\":\"ai.ollama\"}],\"edges\":[]}");
+        _repo.List().Returns([Existing(def: def)]);
+        Assert.That(_sut.List().Single().Triggers, Is.EqualTo(new[] { "trigger.chat", "trigger.schedule" }));
+    }
+
+    [Test]
     public void Delete_ExactName_Deletes()
     {
         _repo.Get("abc").Returns(Existing("Daily report"));

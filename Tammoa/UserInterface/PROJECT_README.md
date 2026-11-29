@@ -72,9 +72,17 @@ e2e/                            Playwright: app.spec.ts, flows.spec.ts, icons.sp
 - **Run panel:** Clear (finished runs only), delete one run, Cancel for running ones; removals pushed by the backend (`run-removed`) update every open window. Durations of running runs tick.
 - **Connections page** (`/connections`): list with Test (version + models, or the reason it failed), create/edit dialog (API key never shown; empty = keep; "Remove the saved key" switch), delete confirmation (refused while cards use it).
 
+## Chat page and schedules
+- **`/flows/:id/chat`** (`views/ChatView.vue`, `stores/chatStore.ts`, `services/chatApi.ts`, `helpers/chat.ts`): message list (you: heavy outline, reply: thin outline with the bot icon, no reply: dashed with the alert icon), a pending bubble with the live text of the running card and a progress line, a textarea (Enter sends, Shift+Enter new line), Send / Stop, Clear (confirm dialog). The backend owns the conversation: the page reloads on the `chat-changed` event (`runStore.chatVersion[flowId]`); live text comes from the run snapshot of `pendingRunId`. A flow without a Chat trigger gets an explanation instead of the composer.
+- **Entry points:** a **Chat** link on the flow's row (`FlowSummary.triggers` contains `trigger.chat`) and a Chat button in the editor toolbar (disabled-looking until saved).
+- **Schedules:** `stores/scheduleStore.ts` + `services/scheduleApi.ts` (`GET /api/schedules`); the flow list row and the editor toolbar show `Next run in 5 min` / `Schedule paused` (flow disabled) / `Schedule problem` (`scheduleLine`). Refreshed every 15 s on the list, after Save and after enable/disable in the editor.
+- **Param visibility:** `CardParamInfo.visibleWhen` (from the backend) is honoured by `paramShown` in `helpers/toolCalls.ts` (the Schedule card shows only the fields of the chosen type).
+- Icons added: `message-circle`, `send`, `reply` (also in the Foundation icon set).
+
 ## Feature log
 | Date | Feature | Notes |
 |---|---|---|
+| 2026-11-29 | Chat page, schedule info | `ChatView` + `chatStore`, Chat links, schedule line in list and editor, `visibleWhen` params, 3 icons. Fully wired. Tests: unit `chat.spec`; e2e `chat-and-schedule.spec` (10), icon audit and WebKit check of the chat room. |
 | 2026-11-20 | Scaffold | Backend version pill + theme toggle in the header |
 | 2026-11-21 | Live AI output + Data card | `LiveOutput` in the inspector status block; `StoredField` / `DataCardsPanel` / `dataStore` / `dataApi`; `data-changed` handled in `eventsApi` → `runStore`; Data in the "How data moves" lesson. e2e: `live.spec.ts` (held fake model: live thinking/answer in every tab, cancel closes the stream, silence timeout, API view, parallel runs), `data-card.spec.ts` (26 specs); WebKit checks for streaming and the stored editor. |
 | 2026-11-21 | Input visibility + tutorials | Inspector tabs Settings/Input/Output/Guide; field lists with copy-the-reference buttons, Fields/JSON, Run input, expected fields before a run; guides with examples that can be applied; per-language hint and starter under script code (+ Insert starter); router view keyed by path (fixes the old flow staying on screen). e2e: 22 specs in `input-and-guides.spec.ts` including following the JS/Python/shell tutorials end to end; WebKit check of the new tabs. |

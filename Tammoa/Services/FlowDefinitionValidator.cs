@@ -73,6 +73,14 @@ public class FlowDefinitionValidator : IFlowDefinitionValidator
                 throw new ArgumentException($"Data card '{name}': unknown scope.");
         }
 
+        if (nodes.OfType<JObject>().Count(n => (string?)n["type"] == Cards.ChatTriggerCard.TypeId) > 1)
+            throw new ArgumentException("A flow can have only one Chat trigger.");
+        foreach (var node in nodes.OfType<JObject>().Where(n => (string?)n["type"] == Cards.ScheduleTriggerCard.TypeId))
+        {
+            try { Helper.ScheduleSpec.Parse(node["params"] as JObject ?? new JObject()); }
+            catch (ArgumentException ex) { throw new ArgumentException($"Schedule trigger '{(string?)node["name"] ?? (string)node["id"]!}': {ex.Message}"); }
+        }
+
         var links = new HashSet<(string, string, string)>();
         foreach (var token in edges)
         {

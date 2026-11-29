@@ -21,7 +21,11 @@ public record FlowSummary(
     bool Enabled,
     int CardCount,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt)
+{
+    /// <summary>The distinct trigger card types of the flow (e.g. `trigger.chat`), so the list can offer Chat and show schedules without loading definitions.</summary>
+    public IReadOnlyList<string> Triggers { get; init; } = [];
+}
 
 public record CreateFlowRequest(string? Name, string? Description);
 

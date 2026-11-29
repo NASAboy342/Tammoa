@@ -19,9 +19,11 @@ public class FlowService : IFlowService
     private readonly TimeProvider _time;
     private readonly IFlowDefinitionValidator _validator;
     private readonly IDataService _data;
+    private readonly IChatRepository? _chats;
 
-    public FlowService(IFlowRepository repository, TimeProvider time, IFlowDefinitionValidator validator, IDataService data)
+    public FlowService(IFlowRepository repository, TimeProvider time, IFlowDefinitionValidator validator, IDataService data, IChatRepository? chats = null)
     {
+        _chats = chats;
         _repository = repository;
         _time = time;
         _validator = validator;
@@ -30,7 +32,7 @@ public class FlowService : IFlowService
 
     public IReadOnlyList<FlowSummary> List() =>
         _repository.List()
-            .Select(f => new FlowSummary(f.Id, f.Name, f.Description, f.Enabled, CardCount(f.Definition), f.CreatedAt, f.UpdatedAt))
+            .Select(f => new FlowSummary(f.Id, f.Name, f.Description, f.Enabled, CardCount(f.Definition), f.CreatedAt, f.UpdatedAt) { Triggers = TriggerTypes(f.Definition) })
             .ToList();
 
     public Flow Get(string id) => _repository.Get(id) ?? throw NotFound(id);
@@ -70,6 +72,7 @@ public class FlowService : IFlowService
             throw new ArgumentException("Type the exact flow name to confirm deletion.");
         _repository.Delete(id);
         _data.DeleteFlowData(id); // the flow's Data cards go with it
+        _chats?.DeleteFlow(id);   // and its chat conversation
     }
 
     public Flow SetEnabled(string id, bool enabled)
@@ -148,6 +151,11 @@ public class FlowService : IFlowService
     private static KeyNotFoundException NotFound(string id) => new($"Flow '{id}' was not found.");
 
     private static JObject EmptyDefinition() => new() { ["schemaVersion"] = DefinitionSchemaVersion, ["nodes"] = new JArray(), ["edges"] = new JArray() };
+
+    private static IReadOnlyList<string> TriggerTypes(JObject definition) =>
+        definition["nodes"] is JArray nodes
+            ? nodes.OfType<JObject>().Select(n => (string?)n["type"] ?? "").Where(t => t.StartsWith("trigger.", StringComparison.Ordinal)).Distinct().ToList()
+            : [];
 
     private static int CardCount(JObject definition) => definition["nodes"] is JArray nodes ? nodes.Count : 0;
 

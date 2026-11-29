@@ -45,7 +45,7 @@ The last part of this file ("This Tammoa") is added by the running app: the exac
 }
 ```
 
-- **A flow needs one trigger card** (`trigger.manual`) to start; a trigger has no incoming connection.
+- **A flow needs a trigger card** to start; a trigger has no incoming connection. `trigger.manual` starts when the user presses Run; `trigger.schedule` starts by the clock (only while the flow is Enabled and the app is open; set `mode` interval / daily / weekly, see its parameters); `trigger.chat` turns the flow into a chat room (the user types in the flow's Chat page; the trigger outputs `{{input.message}}`, `{{input.history}}` and `{{input.historyText}}`; end the flow with a `chat.reply` card, its `text` is shown as the answer; one Chat trigger per flow). A flow may have several triggers: each run starts only the trigger that fired, and a manual Run uses the Manual triggers (or all triggers when there is none).
 - **Card `id`**: 1 to 64 characters, unique in the flow. Use readable ones (`start`, `ask`, `save`). `name` is what the user sees (max 100 characters).
 - **Layout**: `position` is the card's top-left in pixels. Put cards left to right about 280 px apart (`x` = 0, 280, 560 …); a second branch goes below (`y` += 160). Leave the flow tidy: it opens exactly like this.
 - **Connections** (`edges`): `source` and `target` are card ids; a card cannot connect to itself; no duplicates. A card with several outputs (IF has `true` and `false`) needs `"sourceHandle": "true"`; others use the default `main`.

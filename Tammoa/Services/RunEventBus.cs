@@ -14,6 +14,8 @@ public class RunEventBus : IRunEventBus
 
     public void PublishDataChanged(string flowId, string cardId) => Send(RunEvent.DataChanged(flowId, cardId));
 
+    public void PublishChatChanged(string flowId) => Send(RunEvent.ChatChanged(flowId));
+
     private void Send(RunEvent e)
     {
         Channel<RunEvent>[] targets;

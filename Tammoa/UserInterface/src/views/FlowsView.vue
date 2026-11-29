@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import AppIcon from '@/components/icons/AppIcon.vue'
 import FlowSwitch from '@/components/FlowSwitch.vue'
@@ -7,11 +7,14 @@ import FlowFormDialog from '@/components/FlowFormDialog.vue'
 import DeleteFlowDialog from '@/components/DeleteFlowDialog.vue'
 import TemplateDialog from '@/components/TemplateDialog.vue'
 import { useFlowStore } from '@/stores/flowStore'
+import { useScheduleStore } from '@/stores/scheduleStore'
+import { CHAT_TRIGGER, hasTriggerType, scheduleLine } from '@/helpers/chat'
 import { formatWhen } from '@/helpers/flowHelpers'
 import type { FlowSummary } from '@/services/flowApi'
 
 const store = useFlowStore()
 const router = useRouter()
+const schedules = useScheduleStore()
 
 const creating = ref(false)
 const dialogError = ref<string | null>(null)
@@ -19,7 +22,12 @@ const dialogBusy = ref(false)
 const toDelete = ref<FlowSummary | null>(null)
 const picking = ref(false)
 
-onMounted(store.load)
+let refresh: ReturnType<typeof setInterval> | undefined
+onMounted(() => {
+  void store.load().then(schedules.load)
+  refresh = setInterval(() => void schedules.load(), 15000) // keeps "Next run in 5 min" honest
+})
+onUnmounted(() => clearInterval(refresh))
 
 function openCreate() {
   dialogError.value = null
@@ -146,13 +154,31 @@ const iconBtn =
           <p class="mt-0.5 flex flex-wrap items-center gap-x-3 text-[11px] text-muted">
             <span class="inline-flex items-center gap-1 whitespace-nowrap"><AppIcon name="layers" :size="11" /> {{ flow.cardCount }} cards</span>
             <span class="inline-flex items-center gap-1 whitespace-nowrap"><AppIcon name="clock" :size="11" /> {{ formatWhen(flow.updatedAt) }}</span>
+            <span
+              v-if="scheduleLine(schedules.forFlow(flow.id))"
+              class="inline-flex items-center gap-1 whitespace-nowrap"
+              :class="scheduleLine(schedules.forFlow(flow.id))!.error ? 'font-semibold text-ink' : ''"
+              :title="scheduleLine(schedules.forFlow(flow.id))!.title"
+              :data-testid="`flow-schedule-${flow.id}`"
+            >
+              <AppIcon :name="scheduleLine(schedules.forFlow(flow.id))!.error ? 'alert' : 'calendar'" :size="11" /> {{ scheduleLine(schedules.forFlow(flow.id))!.text }}
+            </span>
           </p>
         </div>
+        <RouterLink
+          v-if="hasTriggerType(flow.triggers, CHAT_TRIGGER)"
+          :to="{ name: 'flow-chat', params: { id: flow.id } }"
+          :class="[iconBtn, 'w-auto gap-1.5 px-2 text-xs font-semibold']"
+          title="Chat with this flow"
+          :data-testid="`flow-chat-${flow.id}`"
+        >
+          <AppIcon name="message-circle" :size="14" /> Chat
+        </RouterLink>
         <FlowSwitch
           :enabled="flow.enabled"
           :busy="store.busyId === flow.id"
           :testid="`flow-toggle-${flow.id}`"
-          @toggle="store.setEnabled(flow.id, !flow.enabled).catch(() => {})"
+          @toggle="store.setEnabled(flow.id, !flow.enabled).then(schedules.load).catch(() => {})"
         />
         <button type="button" :class="iconBtn" title="Duplicate flow" aria-label="Duplicate flow" :disabled="store.busyId === flow.id" :data-testid="`flow-duplicate-${flow.id}`" @click="store.duplicate(flow.id).catch(() => {})">
           <AppIcon name="copy" :size="14" />

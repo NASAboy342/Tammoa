@@ -23,7 +23,7 @@ public class FlowExecutor : IFlowExecutor
         _data = data;
     }
 
-    public async Task<FlowRun> ExecuteAsync(FlowRun initial, JObject definition, JToken? runInput, Action<FlowRun> onChange, CancellationToken ct)
+    public async Task<FlowRun> ExecuteAsync(FlowRun initial, JObject definition, JToken? runInput, Action<FlowRun> onChange, CancellationToken ct, IReadOnlySet<string>? starters = null)
     {
         var nodes = ((JArray)(definition["nodes"] ?? new JArray())).Cast<JObject>().ToDictionary(n => (string)n["id"]!);
         var edges = ((JArray)(definition["edges"] ?? new JArray())).Cast<JObject>()
@@ -193,7 +193,7 @@ public class FlowExecutor : IFlowExecutor
                         if (inc.Count == 0)
                         {
                             // a card with nothing connected runs only if it is a trigger, or a source (e.g. a Data card: it needs no trigger)
-                            if (card is null || !(card.Info.IsTrigger || card.Info.IsSource)) { Set(id, Make(id, NodeRunStatus.Skipped, finished: now)); changed = true; continue; }
+                            if (card is null || !(card.Info.IsTrigger || card.Info.IsSource) || (card.Info.IsTrigger && starters is not null && !starters.Contains(id))) { Set(id, Make(id, NodeRunStatus.Skipped, finished: now)); changed = true; continue; }
                             active = [];
                         }
                         else

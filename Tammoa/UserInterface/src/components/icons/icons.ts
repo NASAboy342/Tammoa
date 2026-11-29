@@ -135,6 +135,9 @@ export const ICONS = {
   resize: [line(21, 15, 15, 21), line(21, 9, 9, 21)],
   flag: [path('M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z'), line(4, 22, 4, 15)],
   folder: [path('M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z')],
+  'message-circle': [path('M7.9 20A9 9 0 1 0 4 16.1L2 22Z')],
+  send: [path('m22 2-7 20-4-9-9-4Z'), path('M22 2 11 13')],
+  reply: [path('M9 17 4 12l5-5'), path('M20 18v-2a4 4 0 0 0-4-4H4')],
 } satisfies Record<string, IconShape[]>
 
 export type IconName = keyof typeof ICONS

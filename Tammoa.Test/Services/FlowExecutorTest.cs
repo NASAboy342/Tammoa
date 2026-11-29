@@ -91,6 +91,18 @@ public class FlowExecutorTest
     }
 
     [Test]
+    public async Task OnlyTheStartingTriggersRun_TheOtherTriggerAndItsBranchAreSkipped()
+    {
+        var def = Def($"[{N("t1", "trigger")},{N("t2", "trigger")},{N("a")},{N("b")}]", $"[{E("t1", "a")},{E("t2", "b")}]");
+        var initial = new FlowRun("r", "f", "Flow", RunStatus.Running, DateTimeOffset.UtcNow, null, null, null, ((JArray)def["nodes"]!).Select(n => new NodeRun((string)n["id"]!, NodeRunStatus.Pending)).ToList());
+        var run = await _sut.ExecuteAsync(initial, def, null, _ => { }, default, new HashSet<string> { "t2" });
+        Assert.That(S(run, "t2"), Is.EqualTo(NodeRunStatus.Succeeded));
+        Assert.That(S(run, "b"), Is.EqualTo(NodeRunStatus.Succeeded));
+        Assert.That(S(run, "t1"), Is.EqualTo(NodeRunStatus.Skipped));
+        Assert.That(S(run, "a"), Is.EqualTo(NodeRunStatus.Skipped));
+    }
+
+    [Test]
     public async Task EmitsASnapshotForEveryStateChange_EndingWithTheFinishedRun()
     {
         var run = await Run(Def($"[{N("t", "trigger")},{N("a")}]", $"[{E("t", "a")}]"));

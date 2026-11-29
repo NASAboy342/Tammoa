@@ -220,3 +220,19 @@ test('smoke in WebKit: no horizontal overflow on the main screens', async ({ pag
     expect(overflow, route).toBeLessThanOrEqual(0)
   }
 })
+
+test('the chat room (textarea, Enter to send, reply, no overflow) and the schedule card settings work in WebKit', async ({ page, request }) => {
+  const { card: mk, edge: ed, makeFlow: make } = await import('./helpers')
+  const flow = await make(request, [mk('c', 'trigger.chat', {}, 0, 0), mk('r', 'chat.reply', { text: 'webkit heard {{input.message}}' }, 280, 0), mk('s', 'trigger.schedule', {}, 0, 160)], [ed('c', 'r')])
+  await page.goto(`/#/flows/${flow.id}/chat`)
+  await page.getByTestId('chat-input').fill('hello')
+  await page.getByTestId('chat-input').press('Enter')
+  await expect(page.getByTestId('chat-msg-assistant')).toContainText('webkit heard hello')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await page.goto(`/#/flows/${flow.id}`)
+  await page.locator('[data-node-card]', { hasText: 'Schedule trigger' }).click()
+  await expect(page.getByTestId('param-input-intervalValue')).toBeVisible()
+  await page.getByTestId('param-input-mode').selectOption('daily')
+  await expect(page.getByTestId('param-input-time')).toBeVisible()
+  await expect(page.getByTestId('param-input-intervalValue')).toHaveCount(0)
+})

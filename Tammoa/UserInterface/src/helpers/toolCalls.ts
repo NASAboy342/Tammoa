@@ -128,6 +128,12 @@ export function paramVisible(key: string, values: Record<string, unknown>): bool
   return true
 }
 
+/** The generic rule a card can declare (`visibleWhen`): shown only while another setting holds one of the listed values. */
+export function paramShown(p: { key: string; visibleWhen?: { param: string; values: string[] } }, values: Record<string, unknown>): boolean {
+  if (p.visibleWhen && !p.visibleWhen.values.includes(String(values[p.visibleWhen.param] ?? ''))) return false
+  return paramVisible(p.key, values)
+}
+
 /** Adds or removes one value from a multi-select value, keeping the order of the options. */
 export function toggleValue(current: unknown, option: string, optionOrder: string[]): string[] {
   const set = new Set(Array.isArray(current) ? (current as unknown[]).filter((v): v is string => typeof v === 'string') : [])

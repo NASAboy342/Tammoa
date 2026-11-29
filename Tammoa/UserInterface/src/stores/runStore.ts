@@ -14,6 +14,8 @@ export const useRunStore = defineStore('runs', () => {
   /** The live connection to the backend dropped (it stopped, or restarted). It reconnects by itself; this is only to say so on screen. */
   const lost = ref(false)
   const data = useDataStore()
+  /** Grows per flow every time its chat changes (a message arrived or was cleared): the Chat page reloads when it moves. */
+  const chatVersion = ref<Record<string, number>>({})
   let watchedFlow: string | null = null
   let close: (() => void) | null = null
 
@@ -59,6 +61,7 @@ export const useRunStore = defineStore('runs', () => {
       (removed) => drop(removed.runId),
       (changed) => data.changed(changed.flowId, changed.cardId),
       () => (lost.value = true),
+      (flowId) => (chatVersion.value = { ...chatVersion.value, [flowId]: (chatVersion.value[flowId] ?? 0) + 1 }),
     )
   }
 
@@ -109,5 +112,5 @@ export const useRunStore = defineStore('runs', () => {
     }
   }
 
-  return { runs, error, connected, lost, upsert, drop, forFlow, loadForFlow, connect, disconnect, start, cancel, clear, remove }
+  return { runs, chatVersion, error, connected, lost, upsert, drop, forFlow, loadForFlow, connect, disconnect, start, cancel, clear, remove }
 })

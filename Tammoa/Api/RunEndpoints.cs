@@ -49,6 +49,7 @@ public static class RunEndpoints
                             {
                                 "run" => JsonHelper.Serialize(e.Run),
                                 "run-removed" => JsonHelper.Serialize(new { runId = e.RunId, flowId = e.FlowId }),
+                                "chat-changed" => JsonHelper.Serialize(new { flowId = e.FlowId }),
                                 _ => JsonHelper.Serialize(new { flowId = e.FlowId, cardId = e.CardId }), // data-changed
                             };
                             await ctx.Response.WriteAsync($"event: {e.Kind}\ndata: {data}\n\n", ctx.RequestAborted);

@@ -23,7 +23,11 @@ public record CardParamInfo(
     string? CodeLanguageParam = null,                  // Code: language comes from another param's value
     ConnectionProvider? Provider = null,               // Connection: only connections of this provider
     IReadOnlyDictionary<string, string>? CodeHelp = null,          // Code: one-line "how do I read the input" hint per language (shown under the editor)
-    IReadOnlyDictionary<string, string>? CodePlaceholders = null); // Code: starter text per language (shown while the editor is empty)
+    IReadOnlyDictionary<string, string>? CodePlaceholders = null, // Code: starter text per language (shown while the editor is empty)
+    ParamVisibility? VisibleWhen = null);                           // shown only while another param has one of these values
+
+/// <summary>A param is shown only while the param <see cref="Param"/> holds one of <see cref="Values"/> (compared as text; an unset param counts as its default).</summary>
+public record ParamVisibility(string Param, IReadOnlyList<string> Values);
 
 public record CardTypeInfo(
     string Type,

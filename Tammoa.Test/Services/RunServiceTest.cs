@@ -55,6 +55,53 @@ public class RunServiceTest
         tcs.SetResult(run);
     }
 
+    private static string Nodes(params (string Id, string Type)[] n) => "[" + string.Join(",", n.Select(x => $"{{\"id\":\"{x.Id}\",\"type\":\"{x.Type}\"}}")) + "]";
+
+    private IReadOnlySet<string> StartedWith(string nodes, string? triggerId)
+    {
+        _flows.Get("f1").Returns(FlowWith(nodes));
+        var tcs = new TaskCompletionSource<FlowRun>();
+        IReadOnlySet<string>? starters = null;
+        _executor.ExecuteAsync(default!, default!, default, default!, default, default).ReturnsForAnyArgs(c => { starters = (IReadOnlySet<string>?)c[5]; return tcs.Task; });
+        var run = _sut.Start("f1", null, triggerId);
+        SpinWait.SpinUntil(() => starters is not null, 2000);
+        tcs.SetResult(run);
+        return starters!;
+    }
+
+    [Test]
+    public void Start_ATriggerIdStartsOnlyThatTrigger() =>
+        Assert.That(StartedWith(Nodes(("m", "trigger"), ("s", "trigger"), ("a", "act")), "s"), Is.EquivalentTo(new[] { "s" }));
+
+    [Test]
+    public void Start_NoTriggerId_StartsTheManualTriggers_OrAllTriggersWhenThereIsNoManualOne()
+    {
+        var manual = Substitute.For<ICardType>();
+        manual.Info.Returns(new CardTypeInfo("trigger.manual", "M", "", CardCategory.Trigger, "play", []));
+        _cards.Find("trigger.manual").Returns(manual);
+        Assert.That(StartedWith(Nodes(("m", "trigger.manual"), ("s", "trigger")), null), Is.EquivalentTo(new[] { "m" }));
+        Assert.That(StartedWith(Nodes(("s", "trigger"), ("c", "trigger")), null), Is.EquivalentTo(new[] { "s", "c" }));
+    }
+
+    [Test]
+    public void Start_ATriggerIdThatIsNotATrigger_IsRefused()
+    {
+        _flows.Get("f1").Returns(FlowWith(Nodes(("t", "trigger"), ("a", "act"))));
+        Assert.Throws<ArgumentException>(() => _sut.Start("f1", null, "a"));
+        Assert.Throws<ArgumentException>(() => _sut.Start("f1", null, "ghost"));
+    }
+
+    [Test]
+    public async Task Finished_IsRaisedOnceWithTheFinalSnapshot()
+    {
+        _flows.Get("f1").Returns(FlowWith(Nodes(("t", "trigger"))));
+        var done = new TaskCompletionSource<FlowRun>();
+        _sut.Finished += r => done.TrySetResult(r);
+        _executor.ExecuteAsync(default!, default!, default, default!, default, default).ReturnsForAnyArgs(c => Task.FromResult(((FlowRun)c[0]) with { Status = RunStatus.Succeeded }));
+        var run = _sut.Start("f1", null);
+        Assert.That((await done.Task.WaitAsync(TimeSpan.FromSeconds(3))).Id, Is.EqualTo(run.Id));
+    }
+
     [Test]
     public void Start_NoTrigger_ThrowsArgumentException_AndStartsNothing()
     {

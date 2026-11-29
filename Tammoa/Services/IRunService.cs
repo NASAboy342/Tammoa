@@ -9,7 +9,12 @@ public interface IRunService
     /// Runs are independent: any number can execute at the same time.</summary>
     /// <exception cref="KeyNotFoundException">No such flow (404).</exception>
     /// <exception cref="ArgumentException">The flow has no trigger card (400).</exception>
-    FlowRun Start(string flowId, JToken? input);
+    /// <param name="triggerId">Start only this trigger card (a schedule, or a chat message). Null = the Manual triggers of the flow, or every trigger when it has none.</param>
+    /// <exception cref="ArgumentException">Also: <paramref name="triggerId"/> is not a trigger card of the flow.</exception>
+    FlowRun Start(string flowId, JToken? input, string? triggerId = null);
+
+    /// <summary>Raised on the run's own thread when a run has ended (the final snapshot).</summary>
+    event Action<FlowRun>? Finished;
 
     /// <exception cref="KeyNotFoundException">No such run (404).</exception>
     FlowRun Get(string runId);

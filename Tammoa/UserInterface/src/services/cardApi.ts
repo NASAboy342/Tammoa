@@ -36,6 +36,8 @@ export interface CardParamInfo {
   codeHelp?: Record<string, string>
   /** Code: starter text per language, shown while the editor is empty. */
   codePlaceholders?: Record<string, string>
+  /** Shown only while the param `param` holds one of `values` (an unset param counts as its default). */
+  visibleWhen?: { param: string; values: string[] }
 }
 
 /** One worked example of a card's tutorial. */

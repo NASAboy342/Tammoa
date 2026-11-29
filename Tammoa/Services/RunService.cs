@@ -28,12 +28,28 @@ public class RunService : IRunService
         _time = time;
     }
 
-    public FlowRun Start(string flowId, JToken? input)
+    public event Action<FlowRun>? Finished;
+
+    public FlowRun Start(string flowId, JToken? input, string? triggerId = null)
     {
         var flow = _flows.Get(flowId);
         var nodes = (flow.Definition["nodes"] as JArray ?? new JArray()).Cast<JObject>().ToList();
         if (!nodes.Any(n => _cards.Find((string?)n["type"] ?? "")?.Info.IsTrigger == true))
             throw new ArgumentException("Add a trigger card to run this flow.");
+        HashSet<string> starters;
+        if (triggerId is not null)
+        {
+            var chosen = nodes.FirstOrDefault(n => (string?)n["id"] == triggerId);
+            if (chosen is null || _cards.Find((string?)chosen["type"] ?? "")?.Info.IsTrigger != true) throw new ArgumentException($"'{triggerId}' is not a trigger card of this flow.");
+            starters = [triggerId];
+        }
+        else
+        {
+            // a manual Run: the Manual triggers; a flow that has none (only a schedule or a chat) runs all its triggers so it can still be tested
+            var triggers = nodes.Where(n => _cards.Find((string?)n["type"] ?? "")?.Info.IsTrigger == true).ToList();
+            var manual = triggers.Where(n => (string?)n["type"] == Cards.ManualTriggerCard.TypeId).ToList();
+            starters = (manual.Count > 0 ? manual : triggers).Select(n => (string)n["id"]!).ToHashSet();
+        }
 
         var definition = (JObject)flow.Definition.DeepClone(); // the run uses the definition as it was when started
         var initial = new FlowRun(
@@ -44,7 +60,7 @@ public class RunService : IRunService
         Publish(initial);
         var cts = new CancellationTokenSource();
         _active[initial.Id] = cts;
-        _ = Task.Run(() => RunAsync(initial, definition, input, cts));
+        _ = Task.Run(() => RunAsync(initial, definition, input, starters, cts));
         return initial;
     }
 
@@ -74,11 +90,11 @@ public class RunService : IRunService
         return run;
     }
 
-    private async Task RunAsync(FlowRun initial, JObject definition, JToken? input, CancellationTokenSource cts)
+    private async Task RunAsync(FlowRun initial, JObject definition, JToken? input, IReadOnlySet<string> starters, CancellationTokenSource cts)
     {
         try
         {
-            await _executor.ExecuteAsync(initial, definition, input, Publish, cts.Token);
+            await _executor.ExecuteAsync(initial, definition, input, Publish, cts.Token, starters);
         }
         catch (Exception ex) // the executor reports card failures itself; this is a safety net so a run never stays Running
         {
@@ -91,6 +107,8 @@ public class RunService : IRunService
             _active.TryRemove(initial.Id, out _);
             cts.Dispose();
             Retain(initial.FlowId);
+            try { Finished?.Invoke(_runs.Get(initial.Id) ?? initial); }
+            catch (Exception ex) { Console.Error.WriteLine(ex); } // a listener must never break the run
         }
     }
 
